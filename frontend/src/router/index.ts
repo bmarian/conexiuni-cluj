@@ -2,7 +2,7 @@ import {watch} from 'vue'
 import {createRouter, createWebHistory} from 'vue-router'
 import HomeView from '@/views/HomeView.vue'
 import {isShare, sharedDestination} from '@/utils/share.ts'
-import {citiesReady, cityToOpen, currentCity, knownCity, locatedCity, openingCity, setCity} from '@/utils/city.ts'
+import {citiesReady, cityToOpen, currentCity, knownCity, openingCity, setCity} from '@/utils/city.ts'
 import {lineProps, resolvePagePath, stationProps, stationsProps} from '@/utils/pagePaths.ts'
 
 const StopView = () => import('@/views/StopView.vue')
@@ -40,13 +40,7 @@ const router = createRouter({
       component: HomeView,
       beforeEnter: async () => {
         await citiesReady
-        const slug = openingCity()
-        void Promise.all([locatedCity(), router.isReady()]).then(([nearest]) => {
-          if (nearest && nearest !== slug && currentCity.value === slug && router.currentRoute.value.name === 'home') {
-            void router.replace(`/${nearest}/`)
-          }
-        })
-        return `/${slug}/`
+        return `/${openingCity()}/`
       },
     },
     {

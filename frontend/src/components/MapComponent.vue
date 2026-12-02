@@ -1110,10 +1110,10 @@ const updateLiveLocation = (fix: Fix) => {
 
   lastFix = fix
   userStore.setIsLocating(false)
+  userStore.setUserLocation(fix.lat, fix.lng)
   if (!inCity(fix.lat, fix.lng)) {
     pendingCenterOnUser = false
     userStore.setHasLocationPermission(false)
-    userStore.clearUserLocation()
     userDot.value?.remove()
     userDot.value = undefined
     accuracy = null
@@ -1122,7 +1122,6 @@ const updateLiveLocation = (fix: Fix) => {
   }
 
   userStore.setHasLocationPermission(true)
-  userStore.setUserLocation(fix.lat, fix.lng)
   if (isFirstLocationHandle) {
     if (settingsStore.autoCenterOnMe && !hasFittedForContent) flyToVisible(fix, DEFAULT_ZOOM)
     isFirstLocationHandle = false

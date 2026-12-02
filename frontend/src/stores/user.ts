@@ -42,6 +42,7 @@ export const useUserStore = defineStore('user', () => {
   const isDarkMode = computed(() => useSettingsStore().isDark)
 
   return {
+    rawLocation,
     userLocation,
     hasLocationPermission,
     isLocating,

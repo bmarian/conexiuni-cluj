@@ -1,4 +1,5 @@
 import {ref} from 'vue'
+import {haversineMeters} from '@/utils/geo.ts'
 
 export type Bounds = {south: number; west: number; north: number; east: number}
 
@@ -136,12 +137,13 @@ export function citiesSaving(key: string): string[] {
   return out
 }
 
-function distanceKm(aLat: number, aLon: number, bLat: number, bLon: number): number {
-  const toRad = (d: number) => (d * Math.PI) / 180
-  const dLat = toRad(bLat - aLat)
-  const dLon = toRad(bLon - aLon)
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLon / 2) ** 2
-  return 2 * 6371 * Math.asin(Math.sqrt(h))
+export function nearestCity(lat: number, lon: number): string | null {
+  if (cities.value.length < 2) return null
+  let nearest = cities.value[0]!
+  for (const city of cities.value) {
+    if (haversineMeters(lat, lon, city.lat, city.lon) < haversineMeters(lat, lon, nearest.lat, nearest.lon)) nearest = city
+  }
+  return nearest.slug
 }
 
 // Read from an existing grant; nothing here asks for it.
@@ -165,7 +167,7 @@ if (typeof window !== 'undefined') void checkLocationGranted()
 function locate(): Promise<GeolocationPosition | null> {
   return new Promise((resolve) => {
     if (!navigator.geolocation) return resolve(null)
-    navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), {timeout: LOCATE_TIMEOUT_MS, maximumAge: Infinity})
+    navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), {timeout: LOCATE_TIMEOUT_MS})
   })
 }
 
@@ -178,13 +180,7 @@ export async function locatedCity(): Promise<string | null> {
   const list = await citiesReady
   if ((cityChoice.value && knownCity(cityChoice.value)) || list.length < 2 || !(await checkLocationGranted())) return null
   const position = await locate()
-  if (!position) return null
-  const {latitude, longitude} = position.coords
-  let nearest = list[0]!
-  for (const city of list) {
-    if (distanceKm(latitude, longitude, city.lat, city.lon) < distanceKm(latitude, longitude, nearest.lat, nearest.lon)) nearest = city
-  }
-  return nearest.slug
+  return position && nearestCity(position.coords.latitude, position.coords.longitude)
 }
 
 export async function chooseCity(slug: string | null): Promise<string> {

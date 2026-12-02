@@ -21,6 +21,7 @@ import {cityParams, cityPath} from '@/utils/city.ts'
 import {useSheetMetrics} from '@/composables/useSheetMetrics.ts'
 import {providePhoneSheet} from '@/composables/usePhoneSheet.ts'
 import {useFavoriteDrag} from '@/composables/useFavoriteDrag.ts'
+import {useNearestCity} from '@/composables/useNearestCity.ts'
 import {useSheetGestures, type SheetSnap} from '@/composables/useSheetGestures.ts'
 import {useIOSKeyboard} from '@/composables/useIOSKeyboard.ts'
 import {useSheetKeyboard} from '@/composables/useSheetKeyboard.ts'
@@ -40,6 +41,7 @@ useKeyboardNavRoot(router)
 const isAdminRoute = computed(() => route.name === 'admin')
 const atHome = computed(() => route.name === 'home')
 const {holding} = useFavoriteDrag()
+useNearestCity()
 
 type DrawerState = SheetSnap
 
