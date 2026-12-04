@@ -13,6 +13,7 @@ import {useStretchMap} from '@/composables/useStretchMap.ts'
 import SheetTopBar from '@/components/ui/SheetTopBar.vue'
 import ChoiceRow from '@/components/ui/ChoiceRow.vue'
 import LineBadge from '@/components/ui/LineBadge.vue'
+import LineLead from '@/components/ui/LineLead.vue'
 import StopLine, {type StopMark} from '@/components/rows/StopLine.vue'
 import type {Choice} from '@/components/ui/types.ts'
 import {network} from '@/utils/network.ts'
@@ -148,8 +149,7 @@ const lineColor = computed(() => mapStore.lineColors.get(info.value?.route_short
   <div ref="view" class="has-bottom-bar">
     <SheetTopBar :title="info ? `${info.route_short_name} → ${destination}` : null">
       <template v-if="phone && info" #lead>
-        <LineBadge :name="info.route_short_name" :color="info.route_color" :height="32" :min-width="40" :corner="10" class="ml-1" />
-        <h1 class="lead-title text-title-medium">→ {{ destination }}</h1>
+        <LineLead :name="info.route_short_name" :color="info.route_color" :title="`→ ${destination}`" as="h1" />
       </template>
       <button v-if="phone && canFlip" type="button" class="icon-btn" :aria-label="t('groupFlip')" :title="t('groupFlip')" data-kbd-item="flip" @click="flip">
         <SwapHorizIcon class="m-icon" />
@@ -195,15 +195,6 @@ const lineColor = computed(() => mapStore.lineColors.get(info.value?.route_short
 </template>
 
 <style scoped>
-.lead-title {
-  flex: 1;
-  min-width: 0;
-  padding: 0 8px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .head {
   display: flex;
   align-items: center;

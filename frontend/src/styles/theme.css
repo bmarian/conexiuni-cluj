@@ -70,6 +70,8 @@
   --spring-sheet: linear(0.001, 0.028, 0.092, 0.175, 0.255, 0.345, 0.431, 0.51, 0.575, 0.639, 0.696, 0.744, 0.782, 0.818, 0.849, 0.875, 0.894, 0.913, 0.928, 0.941, 0.95, 0.959, 0.967, 0.973, 0.977, 0.981, 0.985, 0.988, 0.99, 0.992, 0.993, 0.994, 0.995, 0.996, 0.997, 0.998, 0.998, 0.998, 0.999, 0.999, 1);
   --spring-page: linear(0, 0.024, 0.082, 0.163, 0.247, 0.346, 0.445, 0.54, 0.62, 0.7, 0.771, 0.832, 0.879, 0.922, 0.956, 0.983, 1.001, 1.016, 1.026, 1.033, 1.036, 1.037, 1.036, 1.034, 1.031, 1.028, 1.024, 1.02, 1.017, 1.014, 1.011, 1.008, 1.006, 1.005, 1.003, 1.002, 1.001, 1, 0.999, 0.999, 1);
   --spring-fast: linear(0.001, 0.04, 0.133, 0.259, 0.398, 0.538, 0.669, 0.784, 0.88, 0.957, 1.014, 1.053, 1.077, 1.089, 1.092, 1.087, 1.078, 1.066, 1.053, 1.04, 1.029, 1.018, 1.01, 1.003, 0.998, 0.995, 0.993, 0.992, 0.992, 0.992, 0.993, 0.994, 0.995, 0.996, 0.998, 0.998, 0.999, 1, 1, 1.001, 1);
+  --rise: 28px;
+  --beat: 24ms;
 }
 
 :root.dark {
@@ -506,15 +508,33 @@
 
   .cascade {
     animation: cascade-in var(--spring-land-ms) var(--spring-land) backwards;
-    animation-delay: calc(var(--i, 0) * 24ms);
+    animation-delay: calc(var(--i, 0) * var(--beat));
   }
 
   @keyframes cascade-in {
     from {
       opacity: 0;
-      translate: 0 28px;
+      translate: 0 var(--rise);
       scale: 0.94;
     }
+  }
+
+  .rise {
+    opacity: 0;
+    translate: 0 var(--rise);
+    scale: 0.94;
+    transition-property: opacity, translate, scale;
+    transition-duration: var(--spring-sheet-ms);
+    transition-timing-function: var(--spring-sheet);
+  }
+
+  .rise.is-shown {
+    opacity: 1;
+    translate: none;
+    scale: none;
+    transition-duration: var(--spring-land-ms);
+    transition-timing-function: var(--spring-land);
+    transition-delay: calc(var(--i, 0) * var(--beat));
   }
 }
 
@@ -533,5 +553,9 @@
 
   .cascade {
     animation: none;
+  }
+
+  .rise {
+    transition: none;
   }
 }

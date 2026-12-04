@@ -27,8 +27,9 @@ import {adminAuthed, lineStatsOn, stopControlsOn} from '@/composables/useAdmin.t
 import SheetTopBar from '@/components/ui/SheetTopBar.vue'
 import ActionChips from '@/components/ui/ActionChips.vue'
 import ChoiceRow from '@/components/ui/ChoiceRow.vue'
-import DirectionArrow from '@/components/ui/DirectionArrow.vue'
 import LineBadge from '@/components/ui/LineBadge.vue'
+import LineDirectionArrow from '@/components/ui/LineDirectionArrow.vue'
+import LineLead from '@/components/ui/LineLead.vue'
 import StopLine, {type StopMark} from '@/components/rows/StopLine.vue'
 import StopListBuses from '@/components/rows/StopListBuses.vue'
 import TrafficNote from '@/components/ui/TrafficNote.vue'
@@ -41,17 +42,7 @@ import {modeOf} from '@/utils/modes.ts'
 import {withStops, writeLines} from '@/utils/lineGroups.ts'
 import {recordUse} from '@/utils/lineUsage.ts'
 import type {ChipAction, Choice, MenuAction} from '@/components/ui/types.ts'
-import {
-  AddIcon,
-  ArrowBackIcon,
-  ArrowForwardIcon,
-  CloseIcon,
-  FavoriteBorderIcon,
-  FavoriteIcon,
-  NotificationsIcon,
-  NotificationsNoneIcon,
-  ShareIcon,
-} from '@/utils/icons.ts'
+import {AddIcon, CloseIcon, FavoriteBorderIcon, FavoriteIcon, NotificationsIcon, NotificationsNoneIcon, ShareIcon, SwapHorizIcon} from '@/utils/icons.ts'
 
 const props = defineProps<{routeId: string; direction: string}>()
 
@@ -400,10 +391,6 @@ useKbdShortcuts({
 
 const {share} = useShare()
 
-const barTitle = computed(() =>
-  shapeInfo.value ? `${shapeInfo.value.route_short_name} · ${timetable.value?.route_long_name || shapeInfo.value.route_short_name}` : null,
-)
-
 const topMenu = computed<MenuAction[]>(() =>
   shapeInfo.value
     ? [
@@ -433,6 +420,8 @@ const directionChoices = computed<Choice<'0' | '1'>[]>(() => [
   {value: '0', label: directionTerminals.value.outgoing.last || timetable.value?.out_stop_name || '', disabled: !hasOutgoing.value},
   {value: '1', label: directionTerminals.value.incoming.last || timetable.value?.in_stop_name || '', disabled: !hasIncoming.value},
 ])
+
+const terminal = computed(() => directionChoices.value.find((choice) => choice.value === currentDirection.value)?.label ?? '')
 
 const tabChoices = computed<Choice<TimetableTab>[]>(() => availableTabs.value.map((tab) => ({value: tab.key, label: tab.label})))
 
@@ -467,7 +456,35 @@ const jam = computed(() => jams(`${routeIdNum.value}_${currentDirection.value}`)
 
 <template>
   <div class="route-view">
-    <SheetTopBar :title="barTitle" :menu="topMenu" />
+    <SheetTopBar :menu="topMenu">
+      <template v-if="shapeInfo" #lead="{past}">
+        <div class="flex flex-1 min-w-0 self-stretch items-center overflow-hidden">
+          <div class="rise flex w-full items-center" :class="{'is-shown': past}">
+            <LineLead :name="shapeInfo.route_short_name" :color="shapeInfo.route_color" :title="terminal" wrap>
+              <template #icon>
+                <LineDirectionArrow :direction="currentDirection" :heading="directionHeadings[currentDirection]" on still />
+              </template>
+            </LineLead>
+          </div>
+        </div>
+      </template>
+      <template #default="{past}">
+        <div v-if="hasOutgoing && hasIncoming" class="flex self-stretch items-center overflow-hidden">
+          <button
+            type="button"
+            class="icon-btn rise"
+            :class="{'is-shown': past}"
+            style="--i: 1"
+            :disabled="!past"
+            :aria-label="t('groupFlip')"
+            :title="t('groupFlip')"
+            @click="switchDirection"
+          >
+            <SwapHorizIcon class="m-icon" />
+          </button>
+        </div>
+      </template>
+    </SheetTopBar>
 
     <LoadingIndicator v-if="isInitialLoading || !shapeInfo" :text="servedAs ? t('loadingRouteNamed', {name: servedAs}) : t('loadingRoute')" />
 
@@ -491,9 +508,9 @@ const jam = computed(() => jams(`${routeIdNum.value}_${currentDirection.value}`)
 
       <ChoiceRow :options="directionChoices" :model-value="currentDirection" kbd="dir" class="mx-4" data-kbd-entry="3" @update:model-value="onDirClick">
         <template #label="{option, checked}">
-          <DirectionArrow v-if="option.value === '0'" :icon="ArrowForwardIcon" :rest="90" :heading="directionHeadings['0']" :on="checked" />
+          <LineDirectionArrow v-if="option.value === '0'" direction="0" :heading="directionHeadings['0']" :on="checked" />
           <span class="truncate">{{ option.label }}</span>
-          <DirectionArrow v-if="option.value === '1'" :icon="ArrowBackIcon" :rest="270" :heading="directionHeadings['1']" :on="checked" />
+          <LineDirectionArrow v-if="option.value === '1'" direction="1" :heading="directionHeadings['1']" :on="checked" />
         </template>
       </ChoiceRow>
 

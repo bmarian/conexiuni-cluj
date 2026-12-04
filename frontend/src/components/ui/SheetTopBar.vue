@@ -50,12 +50,12 @@ onBeforeUnmount(() => scroller?.removeEventListener("scroll", onScroll));
     >
       <ArrowBackIcon class="m-icon" />
     </button>
-    <slot name="lead">
+    <slot name="lead" :past="pastHeader">
       <span class="bar-title text-title-medium" :class="{ 'is-shown': pastHeader && title }">{{
         title
       }}</span>
     </slot>
-    <slot />
+    <slot :past="pastHeader" />
     <MenuButton v-if="menu?.length" :actions="menu" />
     <button
       type="button"

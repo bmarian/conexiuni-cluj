@@ -3,14 +3,14 @@ import {onMounted, ref, watch, type Component} from 'vue'
 import {ARROW_BACK_MS, ARROW_MS, ARROW_OPEN_DELAY_MS, arrowKeyframes} from '@/utils/directionArrow.ts'
 import {reducedMotion} from '@/utils/motion.ts'
 
-const props = defineProps<{icon: Component; rest: number; heading: number | null; on: boolean}>()
+const props = defineProps<{icon: Component; rest: number; heading: number | null; on: boolean; still?: boolean}>()
 
 const el = ref<HTMLElement>()
 let played = false
 
 function play(delay = 0) {
   const arrow = el.value
-  if (!arrow || props.heading === null || reducedMotion()) return
+  if (!arrow || props.still || props.heading === null || reducedMotion()) return
   played = true
   const from = getComputedStyle(arrow).transform
   arrow.getAnimations().forEach((a) => a.cancel())
