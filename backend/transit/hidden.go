@@ -2,7 +2,6 @@ package transit
 
 import (
 	"conexiuni-cluj/database"
-	"conexiuni-cluj/feeds"
 	"conexiuni-cluj/models"
 	"database/sql"
 	"time"
@@ -58,20 +57,12 @@ func (d *Data) Passenger(rows []models.StopTime) []models.StopTime {
 	return out
 }
 
-// timetableStarts holds the trips whose timetable names their first visible stop, by that stop's position.
+// Buses leave a depot on the timetable's time from the first stop people can board.
 func (d *Data) timetableStarts() (map[string]int, error) {
 	out := map[string]int{}
 	hidden := d.hidden.all()
 	if len(hidden) == 0 {
 		return out, nil
-	}
-	stops, err := d.Stops(StopFilter{})
-	if err != nil {
-		return nil, err
-	}
-	names := make(map[int]string, len(stops))
-	for _, s := range stops {
-		names[s.StopID] = s.StopName
 	}
 	calls, err := d.TripStops()
 	if err != nil {
@@ -81,30 +72,16 @@ func (d *Data) timetableStarts() (map[string]int, error) {
 	for _, c := range calls {
 		byTrip[c.TripID] = append(byTrip[c.TripID], c.StopID)
 	}
-	err = database.QueryEach(d.db, `
-		SELECT t.trip_id, t.direction_id, tt.in_stop_name, tt.out_stop_name
-		FROM trips t
-		JOIN routes r ON r.route_id = t.route_id
-		JOIN timetable tt ON tt.route_short_name = r.route_short_name`, nil, func(rows *sql.Rows) error {
-		var trip, in, departing string
-		var direction int
-		if err := rows.Scan(&trip, &direction, &in, &departing); err != nil {
-			return err
-		}
-		if direction == 0 {
-			departing = in
-		}
-		trail := byTrip[trip]
+	for trip, trail := range byTrip {
 		first := 0
 		for first < len(trail) && hidden[trail[first]] {
 			first++
 		}
-		if first > 0 && first < len(trail) && feeds.NormalizeStopLabel(departing) == feeds.NormalizeStopLabel(names[trail[first]]) {
+		if first > 0 && first < len(trail) {
 			out[trip] = first
 		}
-		return nil
-	})
-	return out, err
+	}
+	return out, nil
 }
 
 func (d *Data) RoutesAtStops(ids []int) (map[int][]int, error) {

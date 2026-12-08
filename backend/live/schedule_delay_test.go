@@ -118,3 +118,58 @@ func TestMatchDepartureAcrossMidnight(t *testing.T) {
 		t.Fatal("00:00 sits 10 min from both runs and should not match")
 	}
 }
+
+func (eng *Engine) leaveFromDepot(t *testing.T, stops []models.StopTime) {
+	t.Helper()
+	for _, st := range stops {
+		if _, err := eng.DB.Exec(`INSERT INTO trip_stops (trip_id, stop_id, stop_sequence) VALUES (?, ?, ?)`, st.TripID, st.StopID, st.StopSequence); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := eng.Data.UseHiddenStops([]int{stops[0].StopID}); err != nil {
+		t.Fatal(err)
+	}
+	if err := eng.offered.Refresh(eng.Data); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestADepotRunIsTiedToTheDepartureItLeftOn(t *testing.T) {
+	eng := newTestCity(t)
+	stops := eng.installDelayRoute(t)
+	eng.leaveFromDepot(t, stops)
+	for _, day := range []int{10, 11, 14, 15, 16, 17, 18, 21} {
+		left := weekdayAt(day, 7, 58)
+		eng.recordRun(t, left)
+		// The bus came in for the 07:40 departure and queued behind others.
+		if _, err := eng.DB.Exec(`INSERT INTO turnaround_samples (route_id, direction_id, day_type, duration_sec, arrived_at, departed_at, paired_departure_min)
+			VALUES (?, 0, 'weekday', 900, ?, ?, ?)`, delayRouteID, left.Add(-15*time.Minute).Unix(), left.Unix(), 7*60+40); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := eng.recomputeScheduleDelays(delayZone, weekdayAt(23, 12, 0)); err != nil {
+		t.Fatalf("recompute: %v", err)
+	}
+	if delay, ok := eng.loadScheduleDelay(delayRouteID, 0, "weekday", 8*60); !ok || delay != 0 {
+		t.Fatalf("delay = %v (%t), want 0: every run boarded on time", delay, ok)
+	}
+}
+
+func TestADepotRunShowsTheTimetableWhereItBoards(t *testing.T) {
+	row := func(offset float64) models.StopTime { return models.StopTime{OffsetArrivalTime: offset} }
+	for _, tc := range []struct {
+		delay float64
+		want  []float64
+	}{
+		{delay: 90, want: []float64{0, 0, 210, 120}},
+		{delay: -200, want: []float64{0, 0, 0, 120}},
+	} {
+		stops := []models.StopTime{row(0), row(0), row(120), row(120)}
+		applyScheduleDelay(stops, []int{0, 1, 2, 3}, 1, tc.delay)
+		for i, st := range stops {
+			if st.OffsetArrivalTime != tc.want[i] {
+				t.Fatalf("delay %v: offsets %+v, want %v", tc.delay, stops, tc.want)
+			}
+		}
+	}
+}

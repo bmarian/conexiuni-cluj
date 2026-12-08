@@ -4,6 +4,7 @@ import (
 	"conexiuni-cluj/calendar"
 	"conexiuni-cluj/models"
 	"conexiuni-cluj/transit"
+	"math"
 	"sort"
 	"time"
 )
@@ -62,9 +63,8 @@ func (eng *Engine) TimedStopTimes(stopTimes []models.StopTime, routeID int, refT
 			return out[indexes[i]].StopSequence < out[indexes[j]].StopSequence
 		})
 		eng.timeTrip(out, indexes, tripID, dayType, bucket, profile.segments)
-		// Every timetable consumer sums from the first stop; live ETAs never read it.
 		if profile.hasDelay && len(indexes) > 0 {
-			out[indexes[0]].OffsetArrivalTime = profile.delay
+			applyScheduleDelay(out, indexes, eng.offered.TimetableStart(tripID), profile.delay)
 		}
 	}
 	return out
@@ -75,6 +75,18 @@ func (eng *Engine) timeTrip(stopTimes []models.StopTime, ordered []int, tripID, 
 	applySegmentProfilesToTrip(stopTimes, ordered, profiles)
 	for pos := 1; pos <= eng.offered.TimetableStart(tripID) && pos < len(ordered); pos++ {
 		stopTimes[ordered[pos]].OffsetArrivalTime = 0
+	}
+}
+
+// Every timetable consumer sums from the first stop; live ETAs never read it.
+func applyScheduleDelay(stopTimes []models.StopTime, ordered []int, timetableStart int, delay float64) {
+	if timetableStart == 0 {
+		stopTimes[ordered[0]].OffsetArrivalTime = delay
+		return
+	}
+	if after := timetableStart + 1; after < len(ordered) {
+		st := &stopTimes[ordered[after]]
+		st.OffsetArrivalTime = math.Max(0, st.OffsetArrivalTime+delay)
 	}
 }
 

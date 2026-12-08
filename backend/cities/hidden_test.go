@@ -9,13 +9,13 @@ import (
 	"time"
 )
 
-func TestATimetableNamingTheFirstVisibleStopCountsFromIt(t *testing.T) {
+func TestATripLeavingADepotCountsFromItsFirstVisibleStop(t *testing.T) {
 	eng := newNamedTestCity(t, "t", &swapStatic{snap: threeStopSnapshot()})
 	if err := eng.Ingest.Run(time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	day := `{"entries":[{"departure_in":"08:00","departure_out":"08:30"}]}`
-	if _, err := eng.DB.Exec(`INSERT INTO timetable VALUES ('1', 'A - C', 'B', 'C', ?, ?, ?)`, day, day, day); err != nil {
+	if _, err := eng.DB.Exec(`INSERT INTO timetable VALUES ('1', 'A - C', 'A', 'C', ?, ?, ?)`, day, day, day); err != nil {
 		t.Fatal(err)
 	}
 	if err := eng.HideStops([]int{1}, true); err != nil {
@@ -56,7 +56,6 @@ func TestHidingAStopTakesItOutOfTheBundle(t *testing.T) {
 	}
 	shown, route, _ := trip()
 	day := route.Offsets["weekday"][8]
-	fromTheStart := day[1] + day[2]
 
 	if err := eng.HideStops([]int{1}, true); err != nil {
 		t.Fatal(err)
@@ -69,7 +68,7 @@ func TestHidingAStopTakesItOutOfTheBundle(t *testing.T) {
 		t.Fatalf("stop 1 is still offered: %+v", stops)
 	}
 	offsets := route.Offsets["weekday"][8]
-	if len(offsets) != 2 || offsets[0]+offsets[1] != day[0]+fromTheStart {
+	if len(offsets) != 2 || offsets[0] != 0 || offsets[1] != day[2] {
 		t.Fatalf("offsets %v, all stops %v", offsets, day)
 	}
 	if instead, ok := eng.StopInstead(1); !ok || instead.StopID != 2 {

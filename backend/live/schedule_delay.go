@@ -219,6 +219,8 @@ func (eng *Engine) collectScheduleResiduals(
 		return err
 	}
 	turnarounds = slices.DeleteFunc(turnarounds, func(d runDeparture) bool { return outside(d.DayType, d.DepartedAt) })
+	// Buses queue at a depot: the slot after a bus arrives is not the one it leaves on.
+	paired := eng.offered.TimetableStart(stops[0].TripID) == 0
 	departed := make(map[int64]runDeparture, len(turnarounds))
 	for _, d := range turnarounds {
 		departed[d.DepartedAt] = d
@@ -280,7 +282,7 @@ func (eng *Engine) collectScheduleResiduals(
 		if anchorPos == 0 {
 			if d, ok := departed[int64(math.Round(anchorAt))]; ok {
 				covered[d.DepartedAt] = true
-				if d.PairedMin >= 0 {
+				if paired && d.PairedMin >= 0 {
 					departure, matched = d.PairedMin, true
 				}
 			}
@@ -321,7 +323,7 @@ func (eng *Engine) collectScheduleResiduals(
 			continue
 		}
 		departedMin, _ := localMinutes(float64(d.DepartedAt), loc)
-		departure, ok := d.PairedMin, d.PairedMin >= 0
+		departure, ok := d.PairedMin, paired && d.PairedMin >= 0
 		if !ok {
 			departure, ok = matchDeparture(deps, departedMin)
 		}
