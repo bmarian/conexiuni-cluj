@@ -78,12 +78,8 @@ func (eng *Engine) timeTrip(stopTimes []models.StopTime, ordered []int, tripID, 
 	}
 }
 
-// Every timetable consumer sums from the first stop; live ETAs never read it.
+// The first stop keeps the timetable's time.
 func applyScheduleDelay(stopTimes []models.StopTime, ordered []int, timetableStart int, delay float64) {
-	if timetableStart == 0 {
-		stopTimes[ordered[0]].OffsetArrivalTime = delay
-		return
-	}
 	if after := timetableStart + 1; after < len(ordered) {
 		st := &stopTimes[ordered[after]]
 		st.OffsetArrivalTime = math.Max(0, st.OffsetArrivalTime+delay)

@@ -152,11 +152,15 @@ func (eng *Engine) noteTimetableArrival(tracker *tripSegmentTracker, pos int, de
 	if pos >= len(learned) || pos >= len(seed) {
 		return
 	}
-	delay, _ := eng.snapshotScheduleDelay(tracker.RouteID, tracker.DirectionID, dayType, bucket)
+	shown := learned[pos]
+	if start := eng.offered.TimetableStart(tracker.TripID); pos > start && start+1 < len(learned) {
+		delay, _ := eng.snapshotScheduleDelay(tracker.RouteID, tracker.DirectionID, dayType, bucket)
+		shown += math.Max(delay, learned[start]-learned[start+1])
+	}
 	miss := func(offsetSec float64) string {
 		return strconv.Itoa(errorBin(int64(math.Round(wrapDayMinutes(arrivedMin-departureMin-offsetSec/60) * 60))))
 	}
-	eng.RecordEvent("timetable_error", "ours|"+miss(delay+learned[pos]))
+	eng.RecordEvent("timetable_error", "ours|"+miss(shown))
 	eng.RecordEvent("timetable_error", "ctp|"+miss(seed[pos]))
 }
 

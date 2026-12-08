@@ -82,10 +82,13 @@ func TestScheduleDelayLearnsHowLateRunsArrive(t *testing.T) {
 	}
 
 	served := eng.TimedStopTimes(stops, delayRouteID, weekdayAt(23, 8, 10))
-	if got := served[0].OffsetArrivalTime; got != 180 {
-		t.Fatalf("first stop offset = %v, want 180", got)
+	if got := served[0].OffsetArrivalTime; got != 0 {
+		t.Fatalf("first stop offset = %v, want the timetable's 0", got)
 	}
-	for _, st := range served[1:] {
+	if got := served[1].OffsetArrivalTime; got != 300 {
+		t.Fatalf("second stop offset = %v, want 120 + 180", got)
+	}
+	for _, st := range served[2:] {
 		if st.OffsetArrivalTime != 120 {
 			t.Fatalf("stop %d offset = %v, want the untouched 120", st.StopID, st.OffsetArrivalTime)
 		}
@@ -155,20 +158,25 @@ func TestADepotRunIsTiedToTheDepartureItLeftOn(t *testing.T) {
 	}
 }
 
-func TestADepotRunShowsTheTimetableWhereItBoards(t *testing.T) {
+func TestTheFirstStopShowsTheTimetable(t *testing.T) {
 	row := func(offset float64) models.StopTime { return models.StopTime{OffsetArrivalTime: offset} }
 	for _, tc := range []struct {
+		start int
 		delay float64
 		want  []float64
 	}{
-		{delay: 90, want: []float64{0, 0, 210, 120}},
-		{delay: -200, want: []float64{0, 0, 0, 120}},
+		{start: 0, delay: 90, want: []float64{0, 210, 0, 120}},
+		{start: 1, delay: 90, want: []float64{0, 0, 210, 120}},
+		{start: 1, delay: -200, want: []float64{0, 0, 0, 120}},
 	} {
-		stops := []models.StopTime{row(0), row(0), row(120), row(120)}
-		applyScheduleDelay(stops, []int{0, 1, 2, 3}, 1, tc.delay)
+		stops := []models.StopTime{row(0), row(120), row(0), row(120)}
+		if tc.start == 1 {
+			stops = []models.StopTime{row(0), row(0), row(120), row(120)}
+		}
+		applyScheduleDelay(stops, []int{0, 1, 2, 3}, tc.start, tc.delay)
 		for i, st := range stops {
 			if st.OffsetArrivalTime != tc.want[i] {
-				t.Fatalf("delay %v: offsets %+v, want %v", tc.delay, stops, tc.want)
+				t.Fatalf("start %d, delay %v: offsets %+v, want %v", tc.start, tc.delay, stops, tc.want)
 			}
 		}
 	}
