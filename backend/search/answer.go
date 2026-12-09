@@ -246,7 +246,8 @@ func (s *Service) strong(a *answer, text string, stops []ranked[namedStop]) bool
 	if len(stops) > 0 && stops[0].rank <= 1 {
 		return true
 	}
-	return slices.ContainsFunc(a.Places, func(p placeHit) bool { return namedBy(p.Name, text) })
+	places := s.places()
+	return slices.ContainsFunc(a.Places, func(p placeHit) bool { return namedBy(p.Name, text) || places != nil && places.Answers(p.Name, text) })
 }
 
 func (s *Service) trip(a *answer, n *names, q string, words []string) {

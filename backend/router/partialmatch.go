@@ -27,8 +27,18 @@ func (p *Places) partial(tokens []string) []placeHit {
 }
 
 func (p *Places) partialMatch(e *placeEntry, tokens []string) (float64, bool) {
+	return p.wholeNameIn(e.words[:e.own], e.words, tokens)
+}
+
+func (p *Places) Answers(name, query string) bool {
+	own := words(name)
+	_, ok := p.wholeNameIn(own, own, queryWords(query))
+	return ok
+}
+
+func (p *Places) wholeNameIn(own, all, tokens []string) (float64, bool) {
 	rarest := math.Inf(-1)
-	for _, w := range e.words[:e.own] {
+	for _, w := range own {
 		if p.generic(w) {
 			continue
 		}
@@ -42,7 +52,7 @@ func (p *Places) partialMatch(e *placeEntry, tokens []string) (float64, bool) {
 	}
 	score := 0.0
 	for _, t := range tokens {
-		if slices.ContainsFunc(e.words, func(w string) bool { return strings.HasPrefix(w, t) }) {
+		if slices.ContainsFunc(all, func(w string) bool { return strings.HasPrefix(w, t) }) {
 			score++
 		} else if p.surprise(t) > rarest {
 			return 0, false

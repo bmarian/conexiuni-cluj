@@ -34,3 +34,13 @@ func TestEveryWordOfTheNameMustBeInTheQuery(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+func TestAPlaceAnswersAQueryOfItsNameAndCommonWords(t *testing.T) {
+	p := partialPlaces()
+	if !p.Answers("Attitude Dance", "attitude dance studio") {
+		t.Fatal("studio is a common word")
+	}
+	if p.Answers("Precision", "acoustic precision") {
+		t.Fatal("acoustic is rarer than the name")
+	}
+}
