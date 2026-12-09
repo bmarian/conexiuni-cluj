@@ -11,13 +11,13 @@ import (
 	"log"
 	"math"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"github.com/parquet-go/parquet-go"
 
@@ -32,7 +32,6 @@ const (
 	minConfidence = 0.6
 	readChunk     = 4 << 20
 	rowsPerRead   = 1024
-	progressEvery = 10 * time.Second
 	country       = "RO"
 )
 
@@ -88,19 +87,7 @@ func Fetch(path string) error {
 		return err
 	}
 	log.Printf("overture: reading %d files of %s", len(files), release)
-	var kept, read atomic.Int64
-	ticker := time.NewTicker(progressEvery)
-	done := make(chan struct{})
-	go func() {
-		for {
-			select {
-			case <-ticker.C:
-				log.Printf("overture: %d businesses so far, %d of %d files read", kept.Load(), read.Load(), len(files))
-			case <-done:
-				return
-			}
-		}
-	}()
+	var kept atomic.Int64
 	found := make([][][]string, len(files))
 	failed := make([]error, len(files))
 	var wg sync.WaitGroup
@@ -109,12 +96,9 @@ func Fetch(path string) error {
 			if found[i], failed[i] = businessesIn(f, &kept); failed[i] != nil {
 				failed[i] = fmt.Errorf("overture: %s: %w", f.Key, failed[i])
 			}
-			read.Add(1)
 		})
 	}
 	wg.Wait()
-	ticker.Stop()
-	close(done)
 	if err := errors.Join(failed...); err != nil {
 		return err
 	}
@@ -177,20 +161,28 @@ func businessesIn(o object, kept *atomic.Int64) ([][]string, error) {
 	}
 	box := f.Root().Column("bbox")
 	lonAt, latAt := box.Column("xmin").Index(), box.Column("ymin").Index()
-	var out [][]string
+	var inRomania []parquet.RowGroup
 	for i, group := range f.RowGroups() {
 		chunks := f.Metadata().RowGroups[i].Columns
-		if !overlaps(chunks[lonAt].MetaData.Statistics.MinValue, chunks[lonAt].MetaData.Statistics.MaxValue, romania.MinLon, romania.MaxLon) ||
-			!overlaps(chunks[latAt].MetaData.Statistics.MinValue, chunks[latAt].MetaData.Statistics.MaxValue, romania.MinLat, romania.MaxLat) {
-			continue
+		if overlaps(chunks[lonAt].MetaData.Statistics.MinValue, chunks[lonAt].MetaData.Statistics.MaxValue, romania.MinLon, romania.MaxLon) &&
+			overlaps(chunks[latAt].MetaData.Statistics.MinValue, chunks[latAt].MetaData.Statistics.MaxValue, romania.MinLat, romania.MaxLat) {
+			inRomania = append(inRomania, group)
 		}
+	}
+	var out [][]string
+	for i, group := range inRomania {
 		before := len(out)
 		if out, err = appendGroup(out, group); err != nil {
 			return nil, err
 		}
-		kept.Add(int64(len(out) - before))
+		log.Printf("overture: %s %d of %d parts read, %d businesses", partName(o.Key), i+1, len(inRomania), kept.Add(int64(len(out)-before)))
 	}
 	return out, nil
+}
+
+func partName(key string) string {
+	fields := strings.SplitN(path.Base(key), "-", 3)
+	return strings.Join(fields[:min(2, len(fields))], "-")
 }
 
 func appendGroup(out [][]string, group parquet.RowGroup) ([][]string, error) {

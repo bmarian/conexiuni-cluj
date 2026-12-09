@@ -58,3 +58,10 @@ func TestNoFileIsNoBusinesses(t *testing.T) {
 		t.Fatalf("got %v, %v", got, err)
 	}
 }
+
+func TestAPartIsNamedByItsNumber(t *testing.T) {
+	key := "release/2026-11-18.0/theme=places/type=place/part-00007-fa22485f-2128-52ce-bbc1-4c0106410c3c-c000.zstd.parquet"
+	if got := partName(key); got != "part-00007" {
+		t.Fatalf("got %q", got)
+	}
+}
