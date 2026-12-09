@@ -137,7 +137,8 @@ type Area struct {
 // How far a place still is the one at a position: the GPS error of a phone.
 const nearbyReach = 250.0
 
-func newPlaces(raw []pbfPlace, box BBox) *Places {
+func newPlaces(raw []pbfPlace, businesses []Business, box BBox) *Places {
+	raw = withBusinesses(raw, businesses, box)
 	p := &Places{
 		index:      make(map[string][]int32),
 		center:     Point{(box.MinLat + box.MaxLat) / 2, (box.MinLon + box.MaxLon) / 2},
@@ -179,7 +180,7 @@ func newPlaces(raw []pbfPlace, box BBox) *Places {
 		}
 		return ""
 	}
-	seen := make(map[string]bool)
+	seen := make(map[string][]Point)
 	for _, r := range raw {
 		var parts []string
 		name := r.name
@@ -211,10 +212,12 @@ func newPlaces(raw []pbfPlace, box BBox) *Places {
 		}
 		label := strings.Join(parts, ", ")
 		key := strconv.Itoa(int(r.kind)) + "|" + fold(label)
-		if seen[key] {
+		at := Point{r.lat, r.lon}
+		// Branches of a chain share a label.
+		if slices.ContainsFunc(seen[key], func(q Point) bool { return r.kind != placeNamed || q.Meters(at) < nearbyReach }) {
 			continue
 		}
-		seen[key] = true
+		seen[key] = append(seen[key], at)
 		p.add(r, label, name)
 	}
 	return p

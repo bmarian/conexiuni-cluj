@@ -60,13 +60,17 @@ type WalkGraph struct {
 
 func (g *WalkGraph) Nodes() int { return len(g.lat) }
 
-// The walkable ways inside box, largest connected piece only, and the places there.
-func Load(r io.Reader, box BBox) (*WalkGraph, *Places, error) { return load(r, box, walkable) }
+// The walkable ways inside box, largest connected piece only, and the places and businesses there.
+func Load(r io.Reader, businesses []Business, box BBox) (*WalkGraph, *Places, error) {
+	return load(r, businesses, box, walkable)
+}
 
 // LoadRoads is Load over the ways a bus can drive.
-func LoadRoads(r io.Reader, box BBox) (*WalkGraph, *Places, error) { return load(r, box, drivable) }
+func LoadRoads(r io.Reader, box BBox) (*WalkGraph, *Places, error) {
+	return load(r, nil, box, drivable)
+}
 
-func load(r io.Reader, box BBox, usable func(tag func(string) string) bool) (*WalkGraph, *Places, error) {
+func load(r io.Reader, businesses []Business, box BBox, usable func(tag func(string) string) bool) (*WalkGraph, *Places, error) {
 	defer holdExtract()()
 	index := make(map[int64]int32)
 	var lat, lon []float64
@@ -112,7 +116,7 @@ func load(r io.Reader, box BBox, usable func(tag func(string) string) bool) (*Wa
 	}
 	g := buildWalkGraph(lat, lon, edges)
 	g.box = box
-	return g, newPlaces(raw, box), nil
+	return g, newPlaces(raw, businesses, box), nil
 }
 
 var (

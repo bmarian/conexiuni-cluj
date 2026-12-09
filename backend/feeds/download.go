@@ -106,7 +106,29 @@ var userAgent = strings.TrimPrefix(web.SiteOrigin, "https://") + " (+" + web.Sit
 
 func fetch(c *http.Client, url string) ([]byte, error) { return fetchAtMost(c, url, 0) }
 
-func fetchAtMost(c *http.Client, url string, limit int64) ([]byte, error) {
+const (
+	partAttempts  = 4
+	partRetryWait = time.Second
+)
+
+// Asks again after a dropped connection or a server error.
+func DownloadPart(url string, offset, n int64) ([]byte, error) {
+	byteRange := fmt.Sprintf("bytes=%d-%d", offset, offset+n-1)
+	wait := partRetryWait
+	for attempt := 1; ; attempt++ {
+		data, err := fetchPart(client, url, byteRange, 0)
+		var status *StatusError
+		if err == nil || attempt == partAttempts || errors.As(err, &status) && status.Code < http.StatusInternalServerError {
+			return data, err
+		}
+		time.Sleep(wait)
+		wait *= 2
+	}
+}
+
+func fetchAtMost(c *http.Client, url string, limit int64) ([]byte, error) { return fetchPart(c, url, "", limit) }
+
+func fetchPart(c *http.Client, url, byteRange string, limit int64) ([]byte, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	stalled := time.AfterFunc(StallTimeout, cancel)
@@ -116,12 +138,17 @@ func fetchAtMost(c *http.Client, url string, limit int64) ([]byte, error) {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", userAgent)
+	want := http.StatusOK
+	if byteRange != "" {
+		req.Header.Set("Range", byteRange)
+		want = http.StatusPartialContent
+	}
 	resp, err := c.Do(req)
 	if err != nil {
 		return nil, stallError(ctx, url, err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode != want {
 		return nil, &StatusError{URL: url, Code: resp.StatusCode}
 	}
 	var body io.Reader = progress{resp.Body, func() { stalled.Reset(StallTimeout) }}

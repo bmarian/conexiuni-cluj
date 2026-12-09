@@ -5,6 +5,7 @@ import (
 	"conexiuni-cluj/cities"
 	"conexiuni-cluj/config"
 	"conexiuni-cluj/devicesync"
+	"conexiuni-cluj/feeds/overture"
 	"conexiuni-cluj/pages"
 	"conexiuni-cluj/web"
 	"flag"
@@ -198,7 +199,15 @@ func main() {
 	shift := flag.String("shift", "", "print whether archived travel times stepped up on YYYY-MM-DD against the 10 days of its kind before it, then exit")
 	citySlug := flag.String("city", "cluj", "the city a maintenance command works on")
 	refresh := flag.Bool("refresh", false, "fetch every source again at start, whatever the database holds")
+	fetchBusinesses := flag.Bool("fetch-businesses", false, "download Romania's businesses from Overture Maps for place search, then exit")
 	flag.Parse()
+
+	if *fetchBusinesses {
+		if err := overture.Fetch(overture.Path()); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 
 	cfg := config.Load()
 

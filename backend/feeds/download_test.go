@@ -151,3 +151,33 @@ func TestSaysWhoAsksAndWhatCameBack(t *testing.T) {
 		t.Fatalf("got %v, want a 404 StatusError", err)
 	}
 }
+
+func TestAPartIsAskedAgainAfterADroppedConnection(t *testing.T) {
+	var asked atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if asked.Add(1) == 1 {
+			conn, _, _ := w.(http.Hijacker).Hijack()
+			conn.Close()
+			return
+		}
+		w.Header().Set("Content-Range", "bytes 2-4/10")
+		w.WriteHeader(http.StatusPartialContent)
+		w.Write([]byte(r.Header.Get("Range")))
+	}))
+	t.Cleanup(server.Close)
+	if data, err := DownloadPart(server.URL, 2, 3); err != nil || string(data) != "bytes=2-4" || asked.Load() != 2 {
+		t.Fatalf("got %q, %v after %d requests", data, err, asked.Load())
+	}
+}
+
+func TestAMissingPartIsNotAskedAgain(t *testing.T) {
+	var asked atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked.Add(1)
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	t.Cleanup(server.Close)
+	if _, err := DownloadPart(server.URL, 0, 1); err == nil || asked.Load() != 1 {
+		t.Fatalf("%v after %d requests", err, asked.Load())
+	}
+}

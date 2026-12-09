@@ -32,7 +32,7 @@ func TestAliasesAreFoundAndNeverShown(t *testing.T) {
 	if !ok || p.aliases != " Polus   " || !p.notable {
 		t.Fatalf("tags: %+v %v", p, ok)
 	}
-	got := labels(newPlaces([]pbfPlace{{placeTags: p, placed: true}}, BBox{}).Search("polus", 1))
+	got := labels(newPlaces([]pbfPlace{{placeTags: p, placed: true}}, nil, BBox{}).Search("polus", 1))
 	if len(got) != 1 || got[0] != "VIVO!" {
 		t.Fatalf("got %q", got)
 	}
@@ -70,7 +70,7 @@ func testPlaces() *Places {
 		{placeTags: placeTags{kind: placeNamed, name: "Cluj Arena", suburb: "Grigorescu"}, lat: 46.7671, lon: 23.5721, placed: true},
 		{placeTags: placeTags{kind: placeNamed, name: "Cluj Arena", suburb: "Între Ape"}, lat: 46.7672, lon: 23.5722, placed: true},
 	}
-	return newPlaces(raw, BBox{46.70, 23.45, 46.84, 23.73})
+	return newPlaces(raw, nil, BBox{46.70, 23.45, 46.84, 23.73})
 }
 
 func labels(found []Place) []string {
@@ -134,7 +134,7 @@ func TestADistrictComesBeforeTheSquareNamedAfterIt(t *testing.T) {
 		{placeTags: placeTags{kind: placeStreet, name: "Piața Mărăști"}, lat: 46.781, lon: 23.61, placed: true},
 		{placeTags: placeTags{kind: placeDistrict, name: "Mărăști"}, lat: 46.78, lon: 23.62, placed: true},
 	}
-	if got := labels(newPlaces(raw, BBox{46.70, 23.45, 46.84, 23.73}).Search("marasti", 1)); len(got) != 1 || got[0] != "Mărăști" {
+	if got := labels(newPlaces(raw, nil, BBox{46.70, 23.45, 46.84, 23.73}).Search("marasti", 1)); len(got) != 1 || got[0] != "Mărăști" {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -170,7 +170,7 @@ func TestAreasAreTheTownsAndDistricts(t *testing.T) {
 		{placeTags: placeTags{kind: placeDistrict, name: "Mănăștur", place: "suburb"}, lat: 46.756, lon: 23.558, placed: true},
 		{placeTags: placeTags{kind: placeDistrict, name: "Gruia"}, lat: 46.777, lon: 23.577, placed: true},
 	}
-	got := newPlaces(raw, BBox{46.70, 23.45, 46.84, 23.73}).Areas()
+	got := newPlaces(raw, nil, BBox{46.70, 23.45, 46.84, 23.73}).Areas()
 	want := []Area{
 		{Name: "Cluj-Napoca", Lat: 46.77, Lon: 23.59, Place: "city"},
 		{Name: "Florești", Lat: 46.745, Lon: 23.49, Place: "village"},
@@ -355,7 +355,7 @@ func TestANamedPlaceFarAwayDoesNotBeatAnAddressNearby(t *testing.T) {
 		{placeTags: placeTags{kind: placeNamed, name: "Kaufland"}, lat: 46.70, lon: 23.46, placed: true},
 		{placeTags: placeTags{kind: placeAddress, name: "Kaufland", street: "Strada Câmpului", number: "9"}, lat: 46.77, lon: 23.59, placed: true},
 	}
-	got := labels(newPlaces(raw, BBox{46.70, 23.45, 46.84, 23.73}).Search("kaufland", 1))
+	got := labels(newPlaces(raw, nil, BBox{46.70, 23.45, 46.84, 23.73}).Search("kaufland", 1))
 	if len(got) != 1 || got[0] != "Kaufland, Strada Câmpului, 9" {
 		t.Fatalf("got %q", got)
 	}

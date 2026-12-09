@@ -60,6 +60,9 @@ func (p *Places) Search(query string, limit int) []Place {
 			hits = p.lookup(spelled)
 		}
 	}
+	if len(hits) == 0 {
+		hits = p.partial(tokens)
+	}
 	sort.Slice(hits, func(i, j int) bool {
 		a, b := hits[i], hits[j]
 		areaA, areaB := p.entries[a.id].kind >= placeDistrict, p.entries[b.id].kind >= placeDistrict

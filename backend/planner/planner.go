@@ -2,6 +2,7 @@ package planner
 
 import (
 	"conexiuni-cluj/feeds"
+	"conexiuni-cluj/feeds/overture"
 	"conexiuni-cluj/geo"
 	"conexiuni-cluj/models"
 	"conexiuni-cluj/router"
@@ -178,12 +179,16 @@ func (s *Service) buildStreets(stops []models.Stop, opt router.Options) (*router
 		box.MinLat, box.MaxLat = math.Min(box.MinLat, s.StopLat), math.Max(box.MaxLat, s.StopLat)
 		box.MinLon, box.MaxLon = math.Min(box.MinLon, s.StopLon), math.Max(box.MaxLon, s.StopLon)
 	}
+	businesses, err := overture.Read(overture.Path())
+	if err != nil {
+		return nil, nil, err
+	}
 	f, err := os.Open(OSMPath())
 	if err != nil {
 		return nil, nil, err
 	}
 	defer f.Close()
-	walk, places, err := router.Load(f, box.Grow(opt.WalkSpeed*max(opt.MaxWalk, opt.MaxTransfer).Seconds()))
+	walk, places, err := router.Load(f, businesses, box.Grow(opt.WalkSpeed*max(opt.MaxWalk, opt.MaxTransfer).Seconds()))
 	if err != nil {
 		return nil, nil, err
 	}

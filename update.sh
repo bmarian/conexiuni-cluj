@@ -56,6 +56,11 @@ if [ "$UPDATE_PBF" = true ] || [ ! -s backend/services/osm/romania-latest.osm.pb
     wget --tries=10 --waitretry=5 --retry-connrefused --retry-on-http-error=502,503,504 -O backend/services/osm/romania-latest.osm.pbf.tmp https://download.geofabrik.de/europe/romania-latest.osm.pbf
     mv backend/services/osm/romania-latest.osm.pbf.tmp backend/services/osm/romania-latest.osm.pbf
 fi
+if [ "$UPDATE_PBF" = true ] || [ ! -s backend/services/overture/romania-places.csv.gz ]; then
+    echo ""
+    echo "🏪 Downloading businesses..."
+    (cd backend && ./conexiuni-cluj -fetch-businesses)
+fi
 
 if [ "$DELETE_DB" = true ]; then
   echo ""
