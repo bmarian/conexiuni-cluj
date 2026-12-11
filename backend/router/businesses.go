@@ -14,12 +14,20 @@ type Business struct {
 // One OSM already has close by only lends it its name.
 func withBusinesses(raw []pbfPlace, businesses []Business, box BBox) []pbfPlace {
 	named, addresses := placeGrid{}, placeGrid{}
+	osmNamed, businessNamed := map[string][]int{}, map[string]int{}
 	for i, r := range raw {
 		if r.kind == placeNamed || r.kind == placeAddress && r.name != "" {
 			named.add(i, r.lat, r.lon)
+			key := nameKey(r.name)
+			osmNamed[key] = append(osmNamed[key], i)
 		}
 		if r.kind == placeAddress {
 			addresses.add(i, r.lat, r.lon)
+		}
+	}
+	for _, b := range businesses {
+		if box.contains(b.Lat, b.Lon) {
+			businessNamed[nameKey(b.Name)]++
 		}
 	}
 	for _, b := range businesses {
@@ -34,14 +42,21 @@ func withBusinesses(raw []pbfPlace, businesses []Business, box BBox) []pbfPlace 
 			raw[i].aliases += " " + b.Name
 			continue
 		}
+		// Business pins can be far off.
+		if key := nameKey(b.Name); len(osmNamed[key]) == 1 && businessNamed[key] == 1 {
+			continue
+		}
 		var street string
 		if i := addresses.nearest(raw, b.Lat, b.Lon, func(*pbfPlace) bool { return true }); i >= 0 {
 			street = raw[i].street
 		}
-		raw = append(raw, pbfPlace{placeTags: placeTags{kind: placeNamed, name: strings.TrimSpace(b.Name), street: street}, lat: b.Lat, lon: b.Lon, placed: true})
+		tags := placeTags{kind: placeNamed, name: strings.TrimSpace(b.Name), street: street}
+		raw = append(raw, pbfPlace{placeTags: tags, lat: b.Lat, lon: b.Lon, placed: true, business: true})
 	}
 	return raw
 }
+
+func nameKey(name string) string { return strings.Join(words(name), " ") }
 
 func sameName(a, b []string) bool {
 	if len(a) > len(b) {

@@ -65,7 +65,8 @@ func (p *Places) Search(query string, limit int) []Place {
 	}
 	sort.Slice(hits, func(i, j int) bool {
 		a, b := hits[i], hits[j]
-		areaA, areaB := p.entries[a.id].kind >= placeDistrict, p.entries[b.id].kind >= placeDistrict
+		ea, eb := &p.entries[a.id], &p.entries[b.id]
+		areaA, areaB := ea.kind >= placeDistrict, eb.kind >= placeDistrict
 		switch {
 		case a.numberGap != b.numberGap:
 			return a.numberGap < b.numberGap
@@ -73,6 +74,8 @@ func (p *Places) Search(query string, limit int) []Place {
 			return a.score > b.score
 		case areaA != areaB:
 			return areaA
+		case ea.business != eb.business:
+			return eb.business
 		}
 		return a.dist < b.dist
 	})

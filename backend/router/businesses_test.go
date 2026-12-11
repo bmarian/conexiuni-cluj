@@ -30,9 +30,17 @@ func TestABusinessTakesTheStreetOfTheNearestAddress(t *testing.T) {
 	}
 }
 
-func TestABusinessFarFromOneOfTheSameNameIsAnother(t *testing.T) {
+func TestTheOnlyBusinessOfANameIsTheOSMPlaceOfThatName(t *testing.T) {
 	p := businessPlaces([]Business{{Name: "Hotel Carpați", Lat: 46.7900, Lon: 23.6000}})
-	if got := p.Search("hotel carpati", 5); len(got) != 2 {
+	if got := p.Search("hotel carpati", 5); len(got) != 1 || got[0].Lat != 46.77 {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestBranchesStayAfterTheOSMPlaceOfTheirName(t *testing.T) {
+	p := businessPlaces([]Business{{Name: "Hotel Carpați", Lat: 46.7700, Lon: 23.5900}, {Name: "Hotel Carpați", Lat: 46.7300, Lon: 23.5500}})
+	got := p.Search("hotel carpati", 5)
+	if len(got) != 3 || got[0].Lat != 46.77 {
 		t.Fatalf("got %+v", got)
 	}
 }

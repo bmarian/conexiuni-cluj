@@ -38,6 +38,7 @@ type pbfPlace struct {
 	node     int64
 	lat, lon float64
 	placed   bool
+	business bool
 }
 
 var (
@@ -110,10 +111,11 @@ type placeEntry struct {
 	label    string
 	words    []string
 	// How many of the words are the place's own name, before its address, area and aliases.
-	own     int
-	number  string
-	notable bool
-	nameLen int
+	own      int
+	number   string
+	notable  bool
+	business bool
+	nameLen  int
 }
 
 type Places struct {
@@ -253,7 +255,7 @@ func nearestPlace(among []pbfPlace, lat, lon float64) (*pbfPlace, float64) {
 func (p *Places) add(r pbfPlace, label, name string) {
 	id := int32(len(p.entries))
 	e := placeEntry{
-		kind: r.kind, lat: r.lat, lon: r.lon, label: label, number: fold(r.number), notable: r.notable,
+		kind: r.kind, lat: r.lat, lon: r.lon, label: label, number: fold(r.number), notable: r.notable, business: r.business,
 		words: append(words(label), words(r.aliases)...), own: len(words(name)), nameLen: len(name),
 	}
 	p.entries = append(p.entries, e)
