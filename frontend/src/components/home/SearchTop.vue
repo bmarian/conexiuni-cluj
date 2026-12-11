@@ -1,25 +1,19 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 import {useI18n} from 'vue-i18n'
-import type {Stop} from '@/types/tranzy.ts'
 import {INCOMING_SUFFIX} from '@/types/tranzy.ts'
 import {formatMeters} from '@/utils/geo.ts'
 import {network} from '@/utils/network.ts'
-import {placeDetail} from '@/utils/places.ts'
 import type {SearchAnswer, SearchBus, SearchOtherLine, SearchPlace} from '@/utils/search.ts'
 import {directedDestination} from '@/utils/time.ts'
-import {DirectionsBusIcon, DirectionsIcon, InfoIcon, LocationCityIcon, OpenInNewIcon, PlaceIcon, ScheduleIcon, SwapHorizIcon} from '@/utils/icons.ts'
+import {DirectionsBusIcon, DirectionsIcon, InfoIcon, LocationCityIcon, OpenInNewIcon, SwapHorizIcon} from '@/utils/icons.ts'
 import ActionChips from '@/components/ui/ActionChips.vue'
 import LineBadge from '@/components/ui/LineBadge.vue'
 import ListRow from '@/components/ui/ListRow.vue'
 import RowIcon from '@/components/ui/RowIcon.vue'
-import RouteRow from '@/components/rows/RouteRow.vue'
-import StationRow from '@/components/rows/StationRow.vue'
 
-const props = defineProps<{answer: SearchAnswer; distanceTo: (lat: number, lon: number) => string | null}>()
+const props = defineProps<{answer: SearchAnswer}>()
 const emit = defineEmits<{
-  line: [routeId: number, timetable: boolean]
-  stop: [stop: Stop]
   place: [place: SearchPlace]
   bus: [bus: SearchBus]
   other: [line: SearchOtherLine]
@@ -30,9 +24,9 @@ const emit = defineEmits<{
 
 const {t} = useI18n()
 
+const IN_SECTIONS = ['line', 'stop', 'place']
+
 const best = computed(() => props.answer.best)
-const line = computed(() => (best.value === 'line' ? network.value?.routeById.get(props.answer.lines[0]!) : undefined))
-const stop = computed(() => (best.value === 'stop' ? network.value?.stopById.get(props.answer.stops[0]!.id) : undefined))
 const place = computed(() => props.answer.places[0])
 const bus = computed(() => (best.value === 'bus' ? props.answer.buses[0] : undefined))
 const busLine = computed(() => (bus.value ? network.value?.routeById.get(bus.value.route_id) : undefined))
@@ -42,16 +36,6 @@ const trip = computed(() => (best.value === 'trip' ? props.answer.trip : undefin
 const far = computed(() => (best.value === 'far' ? props.answer.far : undefined))
 const farLine = computed(() => (far.value?.route_id ? network.value?.routeById.get(far.value.route_id) : undefined))
 const farStop = computed(() => (far.value ? network.value?.stopById.get(far.value.stop_id) : undefined))
-
-const lineActions = computed(() => [
-  {
-    label: t('timetable'),
-    icon: ScheduleIcon,
-    selected: props.answer.show === 'timetable',
-    kbd: 'best-timetable',
-    onClick: () => line.value && emit('line', line.value.route_id, true),
-  },
-])
 
 const otherActions = computed(() =>
   other.value
@@ -83,30 +67,8 @@ const host = (url: string) => {
 </script>
 
 <template>
-  <section v-if="best" class="search-top" data-kbd-section="search-top">
-    <template v-if="line">
-      <RouteRow
-        :name="line.route_short_name"
-        :color="line.route_color"
-        :title="line.route_long_name"
-        data-kbd-item="best-line"
-        @open="emit('line', line.route_id, answer.show === 'timetable')"
-      />
-      <ActionChips :actions="lineActions" class="chips" />
-    </template>
-    <StationRow v-else-if="stop" :stop="stop" :distance="distanceTo(stop.stop_lat, stop.stop_lon)" data-kbd-item="best-stop" @open="emit('stop', stop)" />
-    <ListRow
-      v-else-if="best === 'place' && place"
-      :title="place.name"
-      :subtitle="placeDetail(place) || undefined"
-      :trailing="distanceTo(parseFloat(place.lat), parseFloat(place.lon)) ?? undefined"
-      chevron
-      data-kbd-item="best-place"
-      @open="emit('place', place)"
-    >
-      <template #icon><RowIcon :icon="PlaceIcon" tone="tertiary" /></template>
-    </ListRow>
-    <ListRow v-else-if="bus" :title="t('searchBus', {label: bus.label})" chevron data-kbd-item="best-bus" @open="emit('bus', bus)">
+  <section v-if="best && !IN_SECTIONS.includes(best)" data-kbd-section="search-top">
+    <ListRow v-if="bus" :title="t('searchBus', {label: bus.label})" chevron data-kbd-item="best-bus" @open="emit('bus', bus)">
       <template #icon><RowIcon :icon="DirectionsBusIcon" tone="primary" /></template>
       <template v-if="busLine" #lines>
         <span class="flex items-center gap-1.5 text-body-small text-on-surface-variant">
@@ -172,14 +134,6 @@ const host = (url: string) => {
 </template>
 
 <style scoped>
-.search-top {
-  margin: 8px 12px 4px;
-  padding: 2px 0;
-  border-radius: 20px;
-  background: transparent;
-  box-shadow: var(--md-line);
-}
-
 .chips {
   padding: 0 16px 8px 68px;
 }

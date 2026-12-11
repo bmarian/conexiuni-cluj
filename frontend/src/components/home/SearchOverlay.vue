@@ -39,6 +39,7 @@ import LoadMore from '@/components/LoadMore.vue'
 import LineBadge from '@/components/ui/LineBadge.vue'
 import StationIcon from '@/components/StationIcon.vue'
 import SearchTop from '@/components/home/SearchTop.vue'
+import SearchBestLine from '@/components/home/SearchBestLine.vue'
 
 const RECENTS_SHOWN = 8
 const PAGE_SIZE = 30
@@ -114,8 +115,7 @@ const stopById = computed(() => new Map(stops.value.map((s) => [s.stop_id, s])))
 const routeResults = computed<Route[]>(() => {
   const found = answer.value
   if (found) {
-    const ids = best.value === 'line' ? found.lines.slice(1) : found.lines
-    return ids.flatMap((id) => routeById.value.get(id) ?? []).slice(0, RESULTS_PER_KIND)
+    return found.lines.flatMap((id) => routeById.value.get(id) ?? []).slice(0, RESULTS_PER_KIND)
   }
   const q = fold(query.value.trim())
   if (!q) return []
@@ -129,7 +129,7 @@ const stopResults = computed<Stop[]>(() => {
   if (!q) return []
   const found = answer.value
   const matches = found
-    ? (best.value === 'stop' ? found.stops.slice(1) : found.stops).flatMap((s) => {
+    ? found.stops.flatMap((s) => {
         const item = stopById.value.get(s.id)
         return item ? [{item, rank: s.rank}] : []
       })
@@ -145,13 +145,12 @@ const stopResults = computed<Stop[]>(() => {
       )
     : matches
   const ranked = sorted.sort((a, b) => a.rank - b.rank).map((m) => m.item)
-  return (network.value?.oneStopPerStation(ranked) ?? ranked).slice(0, RESULTS_PER_KIND)
+  const shown = network.value?.oneStopPerStation(ranked) ?? ranked
+  const lead = best.value === 'stop' && found ? stopById.value.get(found.stops[0]!.id) : undefined
+  return (lead && shown.includes(lead) ? [lead, ...shown.filter((s) => s !== lead)] : shown).slice(0, RESULTS_PER_KIND)
 })
 
-const places = computed<Place[]>(() => {
-  const found = answer.value?.places ?? []
-  return best.value === 'place' ? found.slice(1) : found
-})
+const places = computed<Place[]>(() => answer.value?.places ?? [])
 const placesOpen = ref(false)
 watch(query, () => (placesOpen.value = false))
 
@@ -168,10 +167,19 @@ function nearestFirst(found: Place[]): Place[] {
 }
 
 // So nothing moves when the rest open.
-const shownPlaces = computed(() => [
-  ...nearestFirst(places.value.slice(0, RESULTS_PER_KIND)),
-  ...(placesOpen.value ? nearestFirst(places.value.slice(RESULTS_PER_KIND)) : []),
-])
+const shownPlaces = computed(() => {
+  const lead = best.value === 'place' ? places.value.slice(0, 1) : []
+  const rest = places.value.slice(lead.length)
+  const first = RESULTS_PER_KIND - lead.length
+  return [...lead, ...nearestFirst(rest.slice(0, first)), ...(placesOpen.value ? nearestFirst(rest.slice(first)) : [])]
+})
+
+// Places last: they arrive after the typing stops and would push the rows above them down.
+const SECTIONS = ['saved', 'line', 'stop', 'place']
+const sections = computed(() => {
+  const lead = SECTIONS.find((kind) => kind === best.value)
+  return lead ? [lead, ...SECTIONS.filter((kind) => kind !== lead)] : SECTIONS
+})
 
 function distanceTo(lat: number, lon: number): string | null {
   const loc = userStore.userLocation
@@ -365,9 +373,6 @@ function dropPin() {
           <SearchTop
             v-if="isOnline && answer"
             :answer="answer"
-            :distance-to="distanceTo"
-            @line="pickRouteId"
-            @stop="openStop"
             @place="openPlace"
             @bus="openBus"
             @other="openOtherLine"
@@ -375,68 +380,76 @@ function dropPin() {
             @trip="openTrip"
             @link="openLink"
           />
-          <section v-if="isOnline && savedResults.length" data-kbd-section="search-results">
-            <SubLabel :text="t('favoritePlans')" class="pt-2" />
-            <ListRow
-              v-for="plan in savedResults"
-              :key="`saved-result-${plan.lat}-${plan.lon}-${plan.originLat ?? ''}`"
-              :title="plan.label ?? plan.name"
-              :subtitle="plan.label ? plan.name : undefined"
-              chevron
-              :data-kbd-item="`saved-result-${plan.lat}_${plan.lon}`"
-              @open="openPlan(plan)"
-            >
-              <template #icon><RowIcon :icon="PlaceIcon" tone="tertiary" /></template>
-            </ListRow>
-          </section>
-          <section v-if="routeResults.length" data-kbd-section="search-results">
-            <SubLabel :text="t('searchResultsRoutes')" class="pt-2" />
-            <RouteRow
-              v-for="route in routeResults"
-              :key="route.route_id"
-              :name="route.route_short_name"
-              :color="route.route_color"
-              :title="route.route_long_name"
-              :busy="openingRouteId === route.route_id"
-              :data-kbd-item="`search-route-${route.route_id}`"
-              @open="pickRoute(route)"
-            />
-          </section>
-          <section v-if="stopResults.length" data-kbd-section="search-results">
-            <SubLabel :text="t('searchResultsStops')" class="pt-2" />
-            <StationRow
-              v-for="stop in stopResults"
-              :key="stop.stop_id"
-              :stop="stop"
-              :distance="distanceTo(stop.stop_lat, stop.stop_lon)"
-              :data-kbd-item="`search-stop-${stop.stop_id}`"
-              @open="openStop(stop)"
-            />
-          </section>
-          <!-- Last: places arrive after the typing stops and would push the rows above them down. -->
-          <section v-if="isOnline && places.length" data-kbd-section="search-results">
-            <SubLabel :text="t('searchResultsPlaces')" class="pt-2" />
-            <ListRow
-              v-for="place in shownPlaces"
-              :key="place.id"
-              :title="place.name"
-              :subtitle="placeDetail(place) || undefined"
-              :trailing="distanceTo(parseFloat(place.lat), parseFloat(place.lon)) ?? undefined"
-              chevron
-              :data-kbd-item="`place-${place.id}`"
-              @open="openPlace(place)"
-            >
-              <template #icon><RowIcon :icon="PlaceIcon" tone="tertiary" /></template>
-            </ListRow>
-            <ListRow
-              v-if="!placesOpen && places.length > RESULTS_PER_KIND"
-              :title="t('routeChangeShowMore')"
-              data-kbd-item="more-places"
-              @open="placesOpen = true"
-            >
-              <template #icon><RowIcon :icon="KeyboardArrowRightIcon" class="rotate-90" /></template>
-            </ListRow>
-          </section>
+          <template v-for="kind in sections" :key="kind">
+            <section v-if="kind === 'saved' && isOnline && savedResults.length" data-kbd-section="search-results">
+              <SubLabel :text="t('favoritePlans')" class="pt-2" />
+              <ListRow
+                v-for="plan in savedResults"
+                :key="`saved-result-${plan.lat}-${plan.lon}-${plan.originLat ?? ''}`"
+                :title="plan.label ?? plan.name"
+                :subtitle="plan.label ? plan.name : undefined"
+                chevron
+                :data-kbd-item="`saved-result-${plan.lat}_${plan.lon}`"
+                @open="openPlan(plan)"
+              >
+                <template #icon><RowIcon :icon="PlaceIcon" tone="tertiary" /></template>
+              </ListRow>
+            </section>
+            <section v-else-if="kind === 'line' && routeResults.length" data-kbd-section="search-results">
+              <SubLabel v-if="best !== 'line'" :text="t('searchResultsRoutes')" class="pt-2" />
+              <template v-for="(route, i) in routeResults" :key="route.route_id">
+                <SearchBestLine
+                  v-if="i === 0 && best === 'line'"
+                  :line="route"
+                  :timetable="answer?.show === 'timetable'"
+                  @open="(timetable) => pickRouteId(route.route_id, timetable)"
+                />
+                <RouteRow
+                  v-else
+                  :name="route.route_short_name"
+                  :color="route.route_color"
+                  :title="route.route_long_name"
+                  :busy="openingRouteId === route.route_id"
+                  :data-kbd-item="`search-route-${route.route_id}`"
+                  @open="pickRoute(route)"
+                />
+              </template>
+            </section>
+            <section v-else-if="kind === 'stop' && stopResults.length" data-kbd-section="search-results">
+              <SubLabel v-if="best !== 'stop'" :text="t('searchResultsStops')" class="pt-2" />
+              <StationRow
+                v-for="stop in stopResults"
+                :key="stop.stop_id"
+                :stop="stop"
+                :distance="distanceTo(stop.stop_lat, stop.stop_lon)"
+                :data-kbd-item="`search-stop-${stop.stop_id}`"
+                @open="openStop(stop)"
+              />
+            </section>
+            <section v-else-if="kind === 'place' && isOnline && places.length" data-kbd-section="search-results">
+              <SubLabel v-if="best !== 'place'" :text="t('searchResultsPlaces')" class="pt-2" />
+              <ListRow
+                v-for="place in shownPlaces"
+                :key="place.id"
+                :title="place.name"
+                :subtitle="placeDetail(place) || undefined"
+                :trailing="distanceTo(parseFloat(place.lat), parseFloat(place.lon)) ?? undefined"
+                chevron
+                :data-kbd-item="`place-${place.id}`"
+                @open="openPlace(place)"
+              >
+                <template #icon><RowIcon :icon="PlaceIcon" tone="tertiary" /></template>
+              </ListRow>
+              <ListRow
+                v-if="!placesOpen && places.length > RESULTS_PER_KIND"
+                :title="t('routeChangeShowMore')"
+                data-kbd-item="more-places"
+                @open="placesOpen = true"
+              >
+                <template #icon><RowIcon :icon="KeyboardArrowRightIcon" class="rotate-90" /></template>
+              </ListRow>
+            </section>
+          </template>
           <template v-if="noResults">
             <ListRow
               v-if="isOnline"
