@@ -8,7 +8,6 @@ var City = cities.Spec{
 	Feeds: func(env *cities.Env) (cities.Feeds, error) {
 		f, err := env.Tranzy(9)
 		f.Timetables = env.GTFSTimetables(cities.GTFSRo("oradea"))
-		f.News = env.RSS("https://www.otl.ro/index.php/ro/?format=feed&type=rss")
 		return f, err
 	},
 }

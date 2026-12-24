@@ -15,11 +15,9 @@ import (
 	"conexiuni-cluj/cities/oradea"
 	"conexiuni-cluj/cities/pitesti"
 	"conexiuni-cluj/cities/ploiesti"
-	"conexiuni-cluj/cities/ramnicuvalcea"
 	"conexiuni-cluj/cities/resita"
 	"conexiuni-cluj/cities/satumare"
 	"conexiuni-cluj/cities/sibiu"
-	"conexiuni-cluj/cities/slobozia"
 	"conexiuni-cluj/cities/suceava"
 	"conexiuni-cluj/cities/targoviste"
 	"conexiuni-cluj/cities/targumures"
@@ -42,7 +40,7 @@ var allCities = []cities.Spec{
 	sibiu.City, bucuresti.City, timisoara.City, suceava.City,
 	ploiesti.City, targumures.City, galati.City, buzau.City,
 	albaiulia.City, resita.City, targoviste.City, satumare.City, zalau.City,
-	slobozia.City, pitesti.City, ramnicuvalcea.City, brasov.City,
+	pitesti.City, brasov.City,
 }
 
 func buildCities(cfg *config.Config) ([]*cities.City, error) {
